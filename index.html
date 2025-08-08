@@ -1,0 +1,352 @@
+
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calculadora de Prévia Rescisória com IA</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        input[type="date"]::-webkit-calendar-picker-indicator {
+            cursor: pointer;
+            opacity: 0.6;
+        }
+        input[type="date"]::-webkit-calendar-picker-indicator:hover {
+            opacity: 1;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        .spinner {
+            border: 4px solid rgba(0, 0, 0, 0.1);
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            border-left-color: #09f;
+            animation: spin 1s ease infinite;
+        }
+        #geminiResponse pre {
+            white-space: pre-wrap;
+            word-wrap: break-word;
+            font-family: inherit;
+            font-size: 0.95rem;
+            line-height: 1.6;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 flex items-center justify-center min-h-screen p-4">
+
+    <div class="w-full max-w-2xl bg-white p-6 sm:p-8 rounded-xl shadow-lg">
+        
+        <div class="text-center mb-8">
+            <h1 class="text-2xl sm:text-3xl font-bold text-gray-800">Calculadora de Prévia Rescisória com IA</h1>
+            <p class="text-gray-500 mt-2">Estime os custos e gere uma comunicação de desligamento.</p>
+        </div>
+
+        <form id="rescisaoForm" class="space-y-6">
+            <!-- Linha 1: Datas -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                    <label for="dataAdmissao" class="block text-sm font-medium text-gray-700 mb-1">Data de Admissão</label>
+                    <input type="date" id="dataAdmissao" name="dataAdmissao" required class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition">
+                </div>
+                <div>
+                    <label for="dataDesligamento" class="block text-sm font-medium text-gray-700 mb-1">Data do Desligamento</label>
+                    <input type="date" id="dataDesligamento" name="dataDesligamento" required class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition">
+                </div>
+            </div>
+
+            <!-- Linha 2: Salário e Motivo -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                    <label for="ultimoSalario" class="block text-sm font-medium text-gray-700 mb-1">Último Salário Bruto (R$)</label>
+                    <input type="number" id="ultimoSalario" name="ultimoSalario" step="0.01" min="0" placeholder="Ex: 3500.50" required class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition">
+                </div>
+                <div>
+                    <label for="motivo" class="block text-sm font-medium text-gray-700 mb-1">Motivo do Desligamento</label>
+                    <select id="motivo" name="motivo" required class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition bg-white">
+                        <option value="sem_justa_causa">Demissão sem justa causa</option>
+                        <option value="acordo">Acordo entre as partes</option>
+                        <option value="justa_causa">Demissão por justa causa</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Opções Adicionais -->
+            <div class="space-y-4 pt-4 border-t border-gray-200">
+                 <h3 class="text-lg font-semibold text-gray-700">Informações Adicionais</h3>
+                 <div class="flex items-start">
+                    <div class="flex items-center h-5">
+                        <input id="avisoPrevioIndenizado" name="avisoPrevioIndenizado" type="checkbox" class="focus:ring-blue-500 h-4 w-4 text-blue-600 border-gray-300 rounded">
+                    </div>
+                    <div class="ml-3 text-sm">
+                        <label for="avisoPrevioIndenizado" class="font-medium text-gray-700">Aviso prévio será indenizado?</label>
+                        <p class="text-gray-500">Marque se a empresa pagará o aviso prévio sem que o funcionário trabalhe.</p>
+                    </div>
+                </div>
+                <div class="flex items-start">
+                    <div class="flex items-center h-5">
+                        <input id="feriasVencidas" name="feriasVencidas" type="checkbox" class="focus:ring-blue-500 h-4 w-4 text-blue-600 border-gray-300 rounded">
+                    </div>
+                    <div class="ml-3 text-sm">
+                        <label for="feriasVencidas" class="font-medium text-gray-700">Possui férias vencidas?</label>
+                        <p class="text-gray-500">Marque se o funcionário tem mais de 1 ano de trabalho sem tirar férias.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Botão de Calcular -->
+            <div class="pt-2">
+                <button type="submit" class="w-full bg-blue-600 text-white font-bold py-3 px-4 rounded-lg hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-all duration-300 shadow-md">
+                    Calcular Prévia
+                </button>
+            </div>
+        </form>
+
+        <!-- Seção de Resultados -->
+        <div id="resultado" class="mt-8 pt-6 border-t border-dashed border-gray-300 hidden">
+            <h2 class="text-xl sm:text-2xl font-bold text-gray-800 mb-4">Resultado da Estimativa</h2>
+            <div id="detalhesCalculo" class="space-y-3 text-gray-700"></div>
+            <div class="mt-6 p-4 bg-blue-50 rounded-lg">
+                <div class="flex justify-between items-center">
+                    <span class="text-lg font-semibold text-blue-900">Custo Total Estimado para a Empresa:</span>
+                    <span id="valorTotal" class="text-2xl font-bold text-blue-900"></span>
+                </div>
+            </div>
+            <p class="text-xs text-gray-500 mt-4 text-center">
+                <strong>Atenção:</strong> Este é um cálculo estimado. O valor não inclui descontos e não substitui o cálculo oficial.
+            </p>
+            
+            <!-- Botão Gemini -->
+            <div class="mt-6">
+                <button id="geminiButton" class="w-full bg-gradient-to-r from-purple-500 to-indigo-600 text-white font-bold py-3 px-4 rounded-lg hover:from-purple-600 hover:to-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition-all duration-300 shadow-md flex items-center justify-center">
+                    ✨ Gerar Rascunho de Comunicação
+                </button>
+            </div>
+        </div>
+
+        <!-- Seção de Resposta do Gemini -->
+        <div id="geminiSection" class="mt-8 pt-6 border-t border-dashed border-gray-300 hidden">
+             <h2 class="text-xl sm:text-2xl font-bold text-gray-800 mb-4">Rascunho da Comunicação (Gerado por IA)</h2>
+             <div id="geminiLoading" class="flex justify-center items-center p-8 hidden">
+                <div class="spinner"></div>
+             </div>
+             <div id="geminiResponse" class="p-4 bg-gray-50 rounded-lg border border-gray-200 text-gray-800">
+                <pre></pre>
+             </div>
+             <p class="text-xs text-gray-500 mt-4 text-center">
+                <strong>Atenção:</strong> Este texto é um rascunho gerado por IA. Revise e ajuste conforme necessário antes de usar.
+            </p>
+        </div>
+
+    </div>
+
+    <script>
+        // Variáveis globais para armazenar os dados do cálculo
+        let calculoData = {};
+
+        // Função para formatar valores como moeda brasileira
+        const formatCurrency = (value) => {
+            return value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+        };
+
+        // Adiciona o listener ao formulário
+        document.getElementById('rescisaoForm').addEventListener('submit', function(event) {
+            event.preventDefault(); // Impede o recarregamento da página
+
+            // Oculta seções de resultado anteriores
+            document.getElementById('resultado').classList.add('hidden');
+            document.getElementById('geminiSection').classList.add('hidden');
+            document.getElementById('geminiResponse').querySelector('pre').textContent = '';
+
+            // Coleta dos valores do formulário
+            const dataAdmissao = new Date(document.getElementById('dataAdmissao').value + 'T00:00:00');
+            const dataDesligamento = new Date(document.getElementById('dataDesligamento').value + 'T00:00:00');
+            const ultimoSalario = parseFloat(document.getElementById('ultimoSalario').value);
+            const motivo = document.getElementById('motivo').value;
+            const avisoPrevioIndenizado = document.getElementById('avisoPrevioIndenizado').checked;
+            const feriasVencidas = document.getElementById('feriasVencidas').checked;
+
+            // Validação simples
+            if (isNaN(ultimoSalario) || ultimoSalario <= 0 || isNaN(dataAdmissao.getTime()) || isNaN(dataDesligamento.getTime())) {
+                // Usando um modal customizado em vez de alert()
+                showModal('Por favor, preencha todos os campos corretamente.');
+                return;
+            }
+            if (dataDesligamento < dataAdmissao) {
+                showModal('A data de desligamento não pode ser anterior à data de admissão.');
+                return;
+            }
+
+            // --- INÍCIO DOS CÁLCULOS ---
+            let verbas = {
+                saldoSalario: 0,
+                avisoPrevio: 0,
+                decimoTerceiroProporcional: 0,
+                feriasVencidas: 0,
+                feriasProporcionais: 0,
+                multaFgts: 0,
+            };
+
+            const diasTrabalhadosNoMes = dataDesligamento.getDate();
+            verbas.saldoSalario = (ultimoSalario / 30) * diasTrabalhadosNoMes;
+
+            const diffTempo = dataDesligamento.getTime() - dataAdmissao.getTime();
+            const anosCompletos = Math.floor(diffTempo / (1000 * 3600 * 24 * 365.25));
+            const totalMesesTrabalhados = Math.floor(diffTempo / (1000 * 3600 * 24 * 30.44));
+            const mesesTrabalhadosNoAno = dataDesligamento.getMonth() + 1;
+
+            if (motivo === 'justa_causa') {
+                if (feriasVencidas) {
+                    verbas.feriasVencidas = ultimoSalario + (ultimoSalario / 3);
+                }
+            } else {
+                verbas.decimoTerceiroProporcional = (ultimoSalario / 12) * mesesTrabalhadosNoAno;
+                if (feriasVencidas) {
+                    verbas.feriasVencidas = ultimoSalario + (ultimoSalario / 3);
+                }
+                const mesesPeriodoAquisitivo = totalMesesTrabalhados % 12;
+                const valorFeriasProporcionais = (ultimoSalario / 12) * mesesPeriodoAquisitivo;
+                verbas.feriasProporcionais = valorFeriasProporcionais + (valorFeriasProporcionais / 3);
+                
+                const fgtsDepositadoEstimado = (ultimoSalario * 0.08) * totalMesesTrabalhados;
+
+                if (motivo === 'sem_justa_causa') {
+                    if (avisoPrevioIndenizado) {
+                        const diasAviso = 30 + (Math.min(anosCompletos, 20) * 3);
+                        verbas.avisoPrevio = (ultimoSalario / 30) * diasAviso;
+                    }
+                    verbas.multaFgts = fgtsDepositadoEstimado * 0.40;
+                }
+
+                if (motivo === 'acordo') {
+                    if (avisoPrevioIndenizado) {
+                        const diasAviso = 30 + (Math.min(anosCompletos, 20) * 3);
+                        verbas.avisoPrevio = ((ultimoSalario / 30) * diasAviso) / 2;
+                    }
+                    verbas.multaFgts = fgtsDepositadoEstimado * 0.20;
+                }
+            }
+
+            // --- FIM DOS CÁLCULOS ---
+            const detalhesDiv = document.getElementById('detalhesCalculo');
+            detalhesDiv.innerHTML = '';
+            
+            const verbasNomes = {
+                saldoSalario: 'Saldo de Salário',
+                avisoPrevio: 'Aviso Prévio Indenizado',
+                decimoTerceiroProporcional: '13º Salário Proporcional',
+                feriasVencidas: 'Férias Vencidas + 1/3',
+                feriasProporcionais: 'Férias Proporcionais + 1/3',
+                multaFgts: 'Multa de 40% ou 20% do FGTS (Estimativa)'
+            };
+
+            let verbasDetalhadas = {};
+            for (const key in verbas) {
+                if (verbas[key] > 0) {
+                    detalhesDiv.innerHTML += `
+                        <div class="flex justify-between py-2 border-b border-gray-200">
+                            <span>${verbasNomes[key]}:</span>
+                            <span class="font-medium">${formatCurrency(verbas[key])}</span>
+                        </div>
+                    `;
+                    verbasDetalhadas[verbasNomes[key]] = formatCurrency(verbas[key]);
+                }
+            }
+
+            const total = Object.values(verbas).reduce((acc, value) => acc + value, 0);
+            document.getElementById('valorTotal').textContent = formatCurrency(total);
+            document.getElementById('resultado').classList.remove('hidden');
+
+            // Armazena os dados para o Gemini
+            calculoData = {
+                motivo: document.getElementById('motivo').options[document.getElementById('motivo').selectedIndex].text,
+                total: formatCurrency(total),
+                verbas: verbasDetalhadas
+            };
+        });
+
+        // Listener para o botão do Gemini
+        document.getElementById('geminiButton').addEventListener('click', async () => {
+            const geminiSection = document.getElementById('geminiSection');
+            const loading = document.getElementById('geminiLoading');
+            const responseDiv = document.getElementById('geminiResponse');
+            const responsePre = responseDiv.querySelector('pre');
+
+            geminiSection.classList.remove('hidden');
+            loading.classList.remove('hidden');
+            responseDiv.classList.add('hidden');
+            responsePre.textContent = '';
+
+            const prompt = `
+                Você é um especialista em Recursos Humanos no Brasil.
+                Sua tarefa é criar um rascunho de comunicação de desligamento para um funcionário.
+
+                **Contexto do Desligamento:**
+                - **Motivo:** ${calculoData.motivo}
+                - **Valor Total Estimado das Verbas Rescisórias:** ${calculoData.total}
+                - **Detalhamento das Verbas (valores aproximados):** ${Object.entries(calculoData.verbas).map(([key, value]) => `${key}: ${value}`).join(', ')}
+
+                **Instruções:**
+                1.  Escreva um texto claro, profissional e objetivo.
+                2.  Se o motivo for "Demissão sem justa causa" ou "Acordo entre as partes", use um tom empático e respeitoso.
+                3.  Se o motivo for "Demissão por justa causa", o tom deve ser formal e direto, sem menções a agradecimentos.
+                4.  Use o placeholder "[Nome do Funcionário]" para o nome.
+                5.  Estruture o texto para ser usado em um comunicado formal.
+                6.  Mencione que os valores são uma prévia e o detalhamento final será fornecido pelo RH.
+                7.  Finalize informando sobre os próximos passos, como o exame demissional e a data para o acerto final.
+            `;
+
+            try {
+                // Chamada para a API do Gemini
+                let chatHistory = [{ role: "user", parts: [{ text: prompt }] }];
+                const payload = { contents: chatHistory };
+                const apiKey = ""; // A chave será injetada pelo ambiente
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+                
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                if (!response.ok) {
+                    throw new Error(`Erro na API: ${response.statusText}`);
+                }
+
+                const result = await response.json();
+                
+                if (result.candidates && result.candidates.length > 0 &&
+                    result.candidates[0].content && result.candidates[0].content.parts &&
+                    result.candidates[0].content.parts.length > 0) {
+                    const text = result.candidates[0].content.parts[0].text;
+                    responsePre.textContent = text;
+                } else {
+                    throw new Error("Resposta da API inválida ou vazia.");
+                }
+
+            } catch (error) {
+                console.error("Erro ao chamar a API Gemini:", error);
+                responsePre.textContent = "Ocorreu um erro ao tentar gerar o rascunho. Por favor, tente novamente.";
+            } finally {
+                loading.classList.add('hidden');
+                responseDiv.classList.remove('hidden');
+            }
+        });
+        
+        // Função para mostrar um modal simples (substitui alert)
+        function showModal(message) {
+            // A implementação de um modal completo pode ser adicionada aqui.
+            // Por simplicidade, vamos usar o console e um alert temporário.
+            console.error(message);
+            alert(message); // Temporário: idealmente, substituir por um elemento de UI.
+        }
+
+    </script>
+</body>
+</html>
